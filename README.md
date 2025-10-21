@@ -4,19 +4,19 @@
 download Copilot on github extensions 
 
 ## abs/
-- python code for ABS
+- c++ for arduino primary language
 
 ### Tools:
-- Python libraries:
+- c++ libraries:
     - 
 
 ## app/
-- Unknown atm 
+- React native(javascript for ui and cross plat deployment)
+
 
 ### Tools:
 
-## server/
+## server/ (not too sure if it is needed)
 - data transmission from backend and front end(abs to app)
 
-### Tools:
-- node.js ??
+
