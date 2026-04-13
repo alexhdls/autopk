@@ -54,7 +54,7 @@ extern "C"
 #define DISENGAGE_MPH 2.0
 #define RAMP_STEP 1
 #define RAMP_INTERVAL 15
-#define MAX_SPEED_PCT 75
+#define MAX_SPEED_PCT 50
 
 // CRASH DETECTION
 #define CRASH_G_THRESHOLD 3.0
@@ -150,7 +150,7 @@ void IRAM_ATTR motorHallISR()
     {
         motorHallInterval = now - motorHallLastPulse;
         motorHallLastPulse = now;
-        motorHallPusleCount++;
+        motorHallPulseCount++;
     }
 }
 
@@ -241,7 +241,7 @@ void loop()
                 Serial.println(" MPH");
             }
         }
-        ELSE IF(wheelMPH < DISENGAGE_MPH || battV < BATT_CUTOFF)
+        else if(wheelMPH < DISENGAGE_MPH || battV < BATT_CUTOFF)
         {
             targetDAC = 0;
             if (motorActive)
@@ -474,7 +474,7 @@ void printTelemetry(float wheelMPH, float motorRPM)
         Serial.print(" [BRAKE]");
     if (crashDetected)
         Serial.print(" [BRASH]");
-    Serial.Println();
+    Serial.println();
 
     Serial.print("TRIP:");
     Serial.print(tripMiles, 2);
@@ -1342,7 +1342,7 @@ void printRawValues()
     noInterrupts();
     wInterval = wheelInterval;
     mInterval = motorHallInterval;
-    mPulseCount = motorHallPusleCount;
+    mPulseCount = motorHallPulseCount;
     wPulseCount = wheelPulseCount;
     interrupts();
 
@@ -1374,7 +1374,7 @@ void printRawValues()
     Serial.print(" MILLIS(): ");
     Serial.println(millis());
     Serial.print(" MICROS(): ");
-    Serial.println(mircros());
+    Serial.println(micros());
 
     if (adxlReady)
     {
