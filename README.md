@@ -11,10 +11,50 @@ Android companion app for **AutoPK** with a **Jetpack Compose** dashboard. In th
 | Path | Purpose |
 |------|---------|
 | [`app/`](app/) | Android application module (Kotlin, Compose) |
+| [`releases/`](releases/) | Versioned **dev APK** output (`AutoPK-dev-<versionName>.apk`); see [`releases/README.md`](releases/README.md) |
 | [`ESP32_BLE_Code/BLE_ESP32/BLE_ESP32.ino`](ESP32_BLE_Code/BLE_ESP32/BLE_ESP32.ino) | Reference ESP32 firmware (Arduino + NimBLE) |
 | Gradle files at repo root | Build configuration (`settings.gradle.kts`, `build.gradle.kts`, `gradle/`) |
 
 Main BLE logic on Android: [`app/src/main/java/com/example/autopkmobileapp/BleTelemetryClient.kt`](app/src/main/java/com/example/autopkmobileapp/BleTelemetryClient.kt).
+
+---
+
+## Dev APK and `main` branch
+
+**Teammates** can install a **debug APK** from **`main`** when you publish it under [`releases/`](releases/). **Firmware** on `main` should stay in sync via [`ESP32_BLE_Code/BLE_ESP32/BLE_ESP32.ino`](ESP32_BLE_Code/BLE_ESP32/BLE_ESP32.ino).
+
+### Build a versioned APK (maintainer)
+
+1. In [`app/build.gradle.kts`](app/build.gradle.kts), bump **`versionCode`** (integer, must increase for each install over the previous build) and **`versionName`** (string, e.g. `1.2.0`).
+2. From the **repository root**:
+
+```bash
+./gradlew packageDevApk
+```
+
+3. Find **`releases/AutoPK-dev-<versionName>.apk`** (example: `AutoPK-dev-1.1.0.apk`).
+
+On **development branches**, `releases/*.apk` is **gitignored** so APKs are not committed accidentally. Use **`git add -f releases/AutoPK-dev-*.apk`** when you intentionally commit an APK to **`main`**.
+
+### Update `main` with APK + firmware (repeatable)
+
+Before the first run, confirm what **`origin/main`** contains (same layout as this repo vs. a minimal tree):
+
+```bash
+git fetch origin
+git log origin/main -1 --stat
+```
+
+If **`main`** already has the **full project** (typical), add the new APK and refreshed `.ino` **without** deleting the rest of the tree (**approach A**). If you later want **`main`** to contain **only** `releases/` + firmware + a short README, that is a separate **history/default-branch** change—coordinate with the team first.
+
+**Workflow:**
+
+1. On your dev branch: commit and push app/source changes as usual (APK stays ignored).
+2. `git fetch origin` then `git checkout main` and `git pull origin main`.
+3. Copy **`releases/AutoPK-dev-<versionName>.apk`** and **`ESP32_BLE_Code/BLE_ESP32/BLE_ESP32.ino`** from your dev checkout if they are not already current on `main`.
+4. `git add -f releases/AutoPK-dev-*.apk` and `git add ESP32_BLE_Code/BLE_ESP32/BLE_ESP32.ino` (and `releases/README.md` if you changed it).
+5. Commit with a **neutral** message (e.g. `Add dev APK 1.1.0 and update BLE firmware`). **Do not** add vendor-specific footers in commit messages.
+6. `git push origin main`, then `git checkout` back to your dev branch.
 
 ---
 
@@ -135,12 +175,14 @@ Install **Arduino IDE 2.x** from [arduino.cc](https://www.arduino.cc/en/software
 
 1. Open [`ESP32_BLE_Code/BLE_ESP32/BLE_ESP32.ino`](ESP32_BLE_Code/BLE_ESP32/BLE_ESP32.ino) in Arduino IDE (you can copy the folder into your Arduino sketchbook if needed).
 2. Click **Upload** and wait for success.
+3. Press the **EN** (reset) button on the ESP32 **once** after the upload finishes. That restarts the board so the BLE stack comes up cleanly; without this reset you may not see the expected serial banner. You should then see **`BLE advertising started`** in the Serial Monitor (open it first or right after reset, at **115200** baud).
 
 ### 6. Serial Monitor
 
 1. **Tools → Serial Monitor**.
 2. Set baud rate to **115200**.
-3. You should see messages such as advertising started, **Device connected** when the phone connects, and periodic **BLE notify** lines with speed and battery while a central is connected.
+3. After upload, if you do not see **`BLE advertising started`**, press **EN** once while the monitor is open (or open the monitor immediately after pressing **EN**).
+4. You should then see **`BLE advertising started`**, then **Device connected** when the phone connects, and periodic **BLE notify** lines with speed and battery while a central is connected.
 
 ---
 
@@ -182,6 +224,7 @@ Advertising name in firmware: **BikeESP32** (scan response).
 | Stuck on “Connecting…” | ESP32 powered and flashed; phone close to board; Bluetooth on; try **Cancel** and connect again; reset ESP32. |
 | Connected but no / frozen numbers | Ensure **firmware and app** use the **same UUIDs and payload format**; reflash ESP32 after changing `.ino`; pull latest branch. |
 | Serial Monitor garbage | Baud **115200**; avoid flooding Serial with huge prints. |
+| No **`BLE advertising started`** after upload | Press the **EN** (reset) button **once** with Serial Monitor open at **115200**; the board must restart after flashing for a clean BLE/serial startup. |
 
 ---
 
@@ -209,6 +252,7 @@ Then follow **Part A** and **Part C** above.
 | `targetSdk` | 36 |
 | `compileSdk` | 36 |
 | Java (compile) | 11 |
+| `versionName` / `versionCode` | See `defaultConfig` in `app/build.gradle.kts` (bump both when publishing a new dev APK) |
 
 ---
 

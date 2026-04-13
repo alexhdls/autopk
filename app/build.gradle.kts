@@ -15,8 +15,8 @@ android {
         applicationId = "com.example.autopkmobileapp"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -36,6 +36,17 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+}
+
+afterEvaluate {
+    val versionName =
+        android.defaultConfig.versionName ?: error("versionName must be set in defaultConfig")
+    tasks.register<Copy>("packageDevApk") {
+        dependsOn(tasks.named("assembleDebug"))
+        from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
+        into(rootProject.layout.projectDirectory.dir("releases"))
+        rename { _: String -> "AutoPK-dev-$versionName.apk" }
     }
 }
 

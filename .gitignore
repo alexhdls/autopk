@@ -14,3 +14,7 @@
 .cxx
 local.properties
 .idea/
+.cursorrules
+
+# Dev APKs: ignored on feature branches; use `git add -f releases/AutoPK-dev-*.apk` when committing to main
+releases/*.apk
