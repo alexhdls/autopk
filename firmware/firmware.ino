@@ -1168,7 +1168,7 @@ void printESP32Info()
     // CPU and performance
     Serial.println("\n--- CPU & PERFORMANCE ---");
     Serial.print("CPU Frequency: ");
-    Serial.print(getCpuFreqMhz());
+    Serial.print(ESP.getCpuFreqMHz());
     Serial.println(" MHz");
 
     Serial.print("Chip Revision: ");
