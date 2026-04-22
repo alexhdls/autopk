@@ -1,4 +1,4 @@
-package com.example.autopkmobileapp
+package com.example.autopkmobileapp.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +39,7 @@ import com.example.autopkmobileapp.ui.theme.AutoPKSurface
 
 private const val MAX_NAME_LENGTH = 40
 
-// Soft, neutral gradient: light mint wash → off-white (readable with black text)
-private val WelcomeGradient = Brush.verticalGradient(
+private val NameGradient = Brush.verticalGradient(
     colors = listOf(
         AutoPKSurface,
         Color(0xFFF5FAF7),
@@ -49,9 +48,9 @@ private val WelcomeGradient = Brush.verticalGradient(
 )
 
 @Composable
-fun WelcomeScreen(
+fun NameEntryScreen(
     onContinue: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     var nameInput by remember { mutableStateOf("") }
     val trimmed = nameInput.trim()
@@ -61,7 +60,7 @@ fun WelcomeScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(WelcomeGradient)
+            .background(NameGradient)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(24.dp),
@@ -69,14 +68,14 @@ fun WelcomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Welcome to AutoPK",
-            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+            text = "What should we call you?",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = AutoPKDark,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Let's personalize your dashboard. What should we call you?",
+            text = "We'll use this to personalize your dashboard.",
             style = MaterialTheme.typography.bodyLarge,
             color = AutoPKDark.copy(alpha = 0.78f),
             modifier = Modifier.fillMaxWidth()

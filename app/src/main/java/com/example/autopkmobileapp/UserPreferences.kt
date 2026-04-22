@@ -6,6 +6,9 @@ import com.example.autopkmobileapp.ui.theme.ThemeMode
 private const val PREFS_NAME = "autopk_user_prefs"
 private const val KEY_USER_NAME = "user_name"
 private const val KEY_THEME_MODE = "theme_mode"
+private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
+private const val KEY_SPEED_DISPLAY = "speed_display"
+private const val KEY_SPEED_UNIT = "speed_unit"
 
 object UserPreferences {
 
@@ -23,8 +26,25 @@ object UserPreferences {
             .apply()
     }
 
-    fun hasCompletedOnboarding(context: Context): Boolean =
-        getUserName(context) != null
+    fun isOnboarded(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        // Either flag or a saved name indicates onboarding is complete; keeps older
+        // installs from being forced through onboarding again.
+        return prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false) || getUserName(context) != null
+    }
+
+    fun setOnboarded(context: Context, onboarded: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ONBOARDING_COMPLETE, onboarded)
+            .apply()
+    }
+
+    @Deprecated(
+        "Use isOnboarded instead",
+        ReplaceWith("isOnboarded(context)")
+    )
+    fun hasCompletedOnboarding(context: Context): Boolean = isOnboarded(context)
 
     fun getThemeMode(context: Context): ThemeMode {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -45,6 +65,46 @@ object UserPreferences {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_THEME_MODE, value)
+            .apply()
+    }
+
+    fun getSpeedDisplay(context: Context): SpeedDisplay {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_SPEED_DISPLAY, null)
+        return when (raw) {
+            "gauge" -> SpeedDisplay.GAUGE
+            else -> SpeedDisplay.DIGITAL
+        }
+    }
+
+    fun setSpeedDisplay(context: Context, display: SpeedDisplay) {
+        val value = when (display) {
+            SpeedDisplay.DIGITAL -> "digital"
+            SpeedDisplay.GAUGE -> "gauge"
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_SPEED_DISPLAY, value)
+            .apply()
+    }
+
+    fun getSpeedUnit(context: Context): SpeedUnit {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_SPEED_UNIT, null)
+        return when (raw) {
+            "mph" -> SpeedUnit.MPH
+            else -> SpeedUnit.KMH
+        }
+    }
+
+    fun setSpeedUnit(context: Context, unit: SpeedUnit) {
+        val value = when (unit) {
+            SpeedUnit.KMH -> "kmh"
+            SpeedUnit.MPH -> "mph"
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_SPEED_UNIT, value)
             .apply()
     }
 }

@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Auto PK Mobile App"
+rootProject.name = "AutoPKMobileApp"
 include(":app")
