@@ -1,6 +1,16 @@
 package com.example.autopkmobileapp.screens
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.net.Uri
+import android.os.Looper
 import android.os.SystemClock
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,17 +27,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,8 +56,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.autopkmobileapp.SpeedDisplay
 import com.example.autopkmobileapp.SpeedUnit
+import com.example.autopkmobileapp.UserPreferences
 import com.example.autopkmobileapp.components.ConnectionChip
 import com.example.autopkmobileapp.components.MetricCard
 import com.example.autopkmobileapp.components.Speedometer
@@ -51,12 +68,25 @@ import com.example.autopkmobileapp.data.Ride
 import com.example.autopkmobileapp.data.RideRepository
 import com.example.autopkmobileapp.displayDistance
 import com.example.autopkmobileapp.distanceUnitLabel
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val MPH_TO_MPS = 0.44704f
 private const val TICK_MS = 500L
 private const val GAUGE_MAX_MPH = 30f
+private const val MAP_ZOOM = 17f
 
 @Composable
 fun LiveRideScreen(
@@ -74,6 +104,9 @@ fun LiveRideScreen(
     val context = LocalContext.current
     val repository = remember(context) { RideRepository.get(context) }
     val scope = rememberCoroutineScope()
+    val fusedLocationClient = remember(context) {
+        LocationServices.getFusedLocationProviderClient(context)
+    }
 
     var isRecording by remember { mutableStateOf(false) }
     var startedAtWall by remember { mutableLongStateOf(0L) }
@@ -81,8 +114,75 @@ fun LiveRideScreen(
     var durationMs by remember { mutableLongStateOf(0L) }
     var distanceMeters by remember { mutableFloatStateOf(0f) }
     var maxSpeedMph by remember { mutableFloatStateOf(0f) }
+    var currentLocation by remember { mutableStateOf<Location?>(null) }
+    var previousGpsLocation by remember { mutableStateOf<Location?>(null) }
+    var gpsDistanceMeters by remember { mutableDoubleStateOf(0.0) }
+    var hasLocationPermission by remember {
+        mutableStateOf(context.hasLocationPermission())
+    }
+    var showLocationInfoDialog by remember {
+        mutableStateOf(false)
+    }
 
     val speedState = rememberUpdatedState(currentSpeedMph ?: 0f)
+    val isRecordingState = rememberUpdatedState(isRecording)
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        hasLocationPermission = grants.values.any { it }
+    }
+
+    DisposableEffect(fusedLocationClient, hasLocationPermission) {
+        if (!hasLocationPermission) return@DisposableEffect onDispose { }
+
+        val request = LocationRequest.Builder(
+            Priority.PRIORITY_HIGH_ACCURACY,
+            2_000L
+        ).setMinUpdateIntervalMillis(1_000L).build()
+
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                val location = result.lastLocation ?: return
+                currentLocation = location
+
+                if (isRecordingState.value) {
+                    previousGpsLocation?.let { previous ->
+                        val delta = previous.distanceTo(location)
+                        if (delta in 0.5f..100f) {
+                            gpsDistanceMeters += delta.toDouble()
+                        }
+                    }
+                    previousGpsLocation = location
+                } else {
+                    previousGpsLocation = location
+                }
+            }
+        }
+
+        try {
+            fusedLocationClient.requestLocationUpdates(
+                request,
+                callback,
+                Looper.getMainLooper()
+            )
+        } catch (_: SecurityException) {
+            hasLocationPermission = false
+        }
+
+        onDispose {
+            fusedLocationClient.removeLocationUpdates(callback)
+        }
+    }
+
+    LaunchedEffect(hasLocationPermission, currentLocation) {
+        if (
+            hasLocationPermission &&
+            currentLocation != null &&
+            !UserPreferences.hasSeenLiveRideMapInfo(context)
+        ) {
+            showLocationInfoDialog = true
+        }
+    }
 
     LaunchedEffect(isRecording) {
         if (!isRecording) return@LaunchedEffect
@@ -111,7 +211,7 @@ fun LiveRideScreen(
                 .statusBarsPadding()
                 .padding(contentPadding)
                 .padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -157,6 +257,34 @@ fun LiveRideScreen(
                 )
             }
 
+            if (isRecording && gpsDistanceMeters > 0.0) {
+                Text(
+                    text = String.format(
+                        "GPS comparison: %.2f %s",
+                        displayDistance(gpsDistanceMeters.toFloat(), unit),
+                        distanceUnitLabel(unit)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            LocationMapCard(
+                location = currentLocation,
+                hasLocationPermission = hasLocationPermission,
+                onRequestLocationPermission = {
+                    locationPermissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                },
+                onOpenGoogleMaps = {
+                    openGoogleMaps(context = context, location = currentLocation)
+                }
+            )
+
             Spacer(modifier = Modifier.weight(1f))
 
             RideControls(
@@ -170,6 +298,8 @@ fun LiveRideScreen(
                     startedAtElapsed = SystemClock.elapsedRealtime()
                     durationMs = 0L
                     distanceMeters = 0f
+                    gpsDistanceMeters = 0.0
+                    previousGpsLocation = currentLocation
                     maxSpeedMph = 0f
                     isRecording = true
                 },
@@ -196,6 +326,31 @@ fun LiveRideScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
+
+    if (showLocationInfoDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showLocationInfoDialog = false
+                UserPreferences.setLiveRideMapInfoSeen(context)
+            },
+            title = { Text("Current location") },
+            text = {
+                Text(
+                    "Live Ride can now show your current street on the map, so you can stay in AutoPK while riding. Use Google Maps if you want full navigation."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLocationInfoDialog = false
+                        UserPreferences.setLiveRideMapInfoSeen(context)
+                    }
+                ) {
+                    Text("OK")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -213,7 +368,7 @@ private fun SpeedCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp),
+                .padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -238,7 +393,7 @@ private fun SpeedCard(
 private fun DigitalSpeed(speedMph: Float?, unit: SpeedUnit) {
     val value = if (speedMph == null) "--" else String.format("%.1f", convertSpeed(speedMph, unit))
     Row(
-        modifier = Modifier.padding(vertical = 24.dp),
+        modifier = Modifier.padding(vertical = 12.dp),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -253,6 +408,85 @@ private fun DigitalSpeed(speedMph: Float?, unit: SpeedUnit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 14.dp)
         )
+    }
+}
+
+@Composable
+private fun LocationMapCard(
+    location: Location?,
+    hasLocationPermission: Boolean,
+    onRequestLocationPermission: () -> Unit,
+    onOpenGoogleMaps: () -> Unit,
+) {
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(
+            location?.toLatLng() ?: LatLng(37.4221, -122.0841),
+            MAP_ZOOM
+        )
+    }
+
+    LaunchedEffect(location) {
+        location?.let {
+            cameraPositionState.animate(
+                CameraUpdateFactory.newLatLngZoom(it.toLatLng(), MAP_ZOOM)
+            )
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (hasLocationPermission) {
+                GoogleMap(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(250.dp)
+                        .clip(RoundedCornerShape(16.dp)),
+                    cameraPositionState = cameraPositionState,
+                    properties = MapProperties(isMyLocationEnabled = location != null),
+                    uiSettings = MapUiSettings(
+                        compassEnabled = true,
+                        mapToolbarEnabled = false,
+                        myLocationButtonEnabled = true,
+                        zoomControlsEnabled = false
+                    )
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Show your current street without leaving AutoPK.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(onClick = onRequestLocationPermission) {
+                        Text("Enable location")
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = onOpenGoogleMaps,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Use Google Maps")
+            }
+        }
     }
 }
 
@@ -358,5 +592,38 @@ private fun formatDurationMs(ms: Long): String {
         String.format("%d:%02d:%02d", h, m, s)
     } else {
         String.format("%02d:%02d", m, s)
+    }
+}
+
+private fun android.content.Context.hasLocationPermission(): Boolean =
+    ContextCompat.checkSelfPermission(
+        this,
+        Manifest.permission.ACCESS_FINE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+private fun Location.toLatLng(): LatLng = LatLng(latitude, longitude)
+
+private fun openGoogleMaps(context: android.content.Context, location: Location?) {
+    if (location == null) {
+        Toast.makeText(context, "Waiting for your current location.", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    val lat = location.latitude
+    val lng = location.longitude
+    val geoUri = Uri.parse("geo:$lat,$lng?q=$lat,$lng(Current location)&z=$MAP_ZOOM")
+    val mapsIntent = Intent(Intent.ACTION_VIEW, geoUri).apply {
+        setPackage("com.google.android.apps.maps")
+    }
+
+    try {
+        context.startActivity(mapsIntent)
+    } catch (_: ActivityNotFoundException) {
+        val browserUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=$lat,$lng")
+        context.startActivity(Intent(Intent.ACTION_VIEW, browserUri))
     }
 }

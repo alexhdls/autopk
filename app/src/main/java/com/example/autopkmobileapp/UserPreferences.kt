@@ -9,6 +9,7 @@ private const val KEY_THEME_MODE = "theme_mode"
 private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
 private const val KEY_SPEED_DISPLAY = "speed_display"
 private const val KEY_SPEED_UNIT = "speed_unit"
+private const val KEY_LIVE_RIDE_MAP_INFO_SEEN = "live_ride_map_info_seen"
 
 object UserPreferences {
 
@@ -105,6 +106,17 @@ object UserPreferences {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_SPEED_UNIT, value)
+            .apply()
+    }
+
+    fun hasSeenLiveRideMapInfo(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_LIVE_RIDE_MAP_INFO_SEEN, false)
+
+    fun setLiveRideMapInfoSeen(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_LIVE_RIDE_MAP_INFO_SEEN, true)
             .apply()
     }
 }

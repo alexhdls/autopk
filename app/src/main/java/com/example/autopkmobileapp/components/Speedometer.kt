@@ -58,11 +58,11 @@ fun Speedometer(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(240.dp)
-            .padding(16.dp),
+            .height(180.dp)
+            .padding(12.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(220.dp)) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(160.dp)) {
             val diameter = min(size.width, size.height)
             val strokeWidth = diameter * 0.08f
             val arcSize = Size(diameter - strokeWidth, diameter - strokeWidth)
@@ -135,7 +135,7 @@ fun Speedometer(
         }
 
         Box(
-            modifier = Modifier.padding(top = 70.dp),
+            modifier = Modifier.padding(top = 48.dp),
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.foundation.layout.Column(
