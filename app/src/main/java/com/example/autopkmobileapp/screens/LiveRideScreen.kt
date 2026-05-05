@@ -12,7 +12,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -205,125 +208,141 @@ fun LiveRideScreen(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .padding(contentPadding)
-                .padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 92.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Live Ride",
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Live Ride",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    BatteryChip(batteryPct = batteryPct)
+                }
+
+                ConnectionChip(connected = isConnected, connecting = isConnecting)
+
+                SpeedCard(
+                    speedDisplay = speedDisplay,
+                    speedMph = currentSpeedMph,
+                    unit = unit
                 )
-                BatteryChip(batteryPct = batteryPct)
-            }
 
-            ConnectionChip(connected = isConnected, connecting = isConnecting)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    MetricCard(
+                        title = "Time",
+                        value = formatDurationMs(durationMs),
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetricCard(
+                        title = "Distance",
+                        value = String.format(
+                            "%.2f %s",
+                            displayDistance(distanceMeters, unit),
+                            distanceUnitLabel(unit)
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
 
-            SpeedCard(
-                speedDisplay = speedDisplay,
-                speedMph = currentSpeedMph,
-                unit = unit
-            )
+                if (isRecording && gpsDistanceMeters > 0.0) {
+                    Text(
+                        text = String.format(
+                            "GPS comparison: %.2f %s",
+                            displayDistance(gpsDistanceMeters.toFloat(), unit),
+                            distanceUnitLabel(unit)
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                MetricCard(
-                    title = "Time",
-                    value = formatDurationMs(durationMs),
-                    modifier = Modifier.weight(1f)
-                )
-                MetricCard(
-                    title = "Distance",
-                    value = String.format(
-                        "%.2f %s",
-                        displayDistance(distanceMeters, unit),
-                        distanceUnitLabel(unit)
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            if (isRecording && gpsDistanceMeters > 0.0) {
-                Text(
-                    text = String.format(
-                        "GPS comparison: %.2f %s",
-                        displayDistance(gpsDistanceMeters.toFloat(), unit),
-                        distanceUnitLabel(unit)
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            LocationMapCard(
-                location = currentLocation,
-                hasLocationPermission = hasLocationPermission,
-                onRequestLocationPermission = {
-                    locationPermissionLauncher.launch(
-                        arrayOf(
-                            Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.ACCESS_COARSE_LOCATION
+                LocationMapCard(
+                    location = currentLocation,
+                    hasLocationPermission = hasLocationPermission,
+                    onRequestLocationPermission = {
+                        locationPermissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
                         )
-                    )
-                },
-                onOpenGoogleMaps = {
-                    openGoogleMaps(context = context, location = currentLocation)
-                }
-            )
+                    },
+                    onOpenGoogleMaps = {
+                        openGoogleMaps(context = context, location = currentLocation)
+                    }
+                )
+            }
 
-            Spacer(modifier = Modifier.weight(1f))
-
-            RideControls(
-                isConnected = isConnected,
-                isConnecting = isConnecting,
-                isRecording = isRecording,
-                onConnect = onConnect,
-                onDisconnect = onDisconnect,
-                onStart = {
-                    startedAtWall = System.currentTimeMillis()
-                    startedAtElapsed = SystemClock.elapsedRealtime()
-                    durationMs = 0L
-                    distanceMeters = 0f
-                    gpsDistanceMeters = 0.0
-                    previousGpsLocation = currentLocation
-                    maxSpeedMph = 0f
-                    isRecording = true
-                },
-                onStop = {
-                    val finalDuration = durationMs.coerceAtLeast(0L)
-                    val finalDistance = distanceMeters
-                    val finalMax = maxSpeedMph
-                    val avg = if (finalDuration > 0) {
-                        val seconds = finalDuration / 1000f
-                        val metersPerSecond = finalDistance / seconds
-                        metersPerSecond / MPH_TO_MPS
-                    } else 0f
-                    val ride = Ride(
-                        startedAt = startedAtWall,
-                        durationMs = finalDuration,
-                        distanceMeters = finalDistance,
-                        avgSpeedMph = avg,
-                        maxSpeedMph = finalMax
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+                color = MaterialTheme.colorScheme.background,
+                shadowElevation = 8.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                ) {
+                    RideControls(
+                        isConnected = isConnected,
+                        isConnecting = isConnecting,
+                        isRecording = isRecording,
+                        onConnect = onConnect,
+                        onDisconnect = onDisconnect,
+                        onStart = {
+                            startedAtWall = System.currentTimeMillis()
+                            startedAtElapsed = SystemClock.elapsedRealtime()
+                            durationMs = 0L
+                            distanceMeters = 0f
+                            gpsDistanceMeters = 0.0
+                            previousGpsLocation = currentLocation
+                            maxSpeedMph = 0f
+                            isRecording = true
+                        },
+                        onStop = {
+                            val finalDuration = durationMs.coerceAtLeast(0L)
+                            val finalDistance = distanceMeters
+                            val finalMax = maxSpeedMph
+                            val avg = if (finalDuration > 0) {
+                                val seconds = finalDuration / 1000f
+                                val metersPerSecond = finalDistance / seconds
+                                metersPerSecond / MPH_TO_MPS
+                            } else 0f
+                            val ride = Ride(
+                                startedAt = startedAtWall,
+                                durationMs = finalDuration,
+                                distanceMeters = finalDistance,
+                                avgSpeedMph = avg,
+                                maxSpeedMph = finalMax
+                            )
+                            isRecording = false
+                            scope.launch { repository.insert(ride) }
+                        }
                     )
-                    isRecording = false
-                    scope.launch { repository.insert(ride) }
                 }
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+            }
         }
     }
 
